@@ -92,6 +92,7 @@ def preprocess_image(pil_image: Image.Image) -> np.ndarray:
     """
     img = pil_to_numpy(pil_image)
     img = to_grayscale(img)
+    img = crop_and_center(img)
     img = resize_to_28(img)
     img = normalize(img)
     img = ensure_white_on_black(img)

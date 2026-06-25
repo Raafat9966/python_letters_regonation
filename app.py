@@ -42,20 +42,37 @@ model = load_model()
 
 
 # ── Prediction helper ──────────────────────────────────────────────────────────
+def _tta_probabilities(img_2d: np.ndarray) -> np.ndarray:
+    """Average softmax over slight rotations (test-time augmentation)."""
+    import cv2 as _cv2
+    h, w = img_2d.shape
+    cx, cy = w / 2, h / 2
+    angles = [0, -15, -10, -5, 5, 10, 15]
+    probs = np.zeros(len(LABELS), dtype="float32")
+    for angle in angles:
+        M = _cv2.getRotationMatrix2D((cx, cy), angle, 1.0)
+        rotated = _cv2.warpAffine(img_2d, M, (w, h))
+        batch = rotated.reshape(1, 28, 28, 1)
+        probs += model.predict(batch, verbose=0)[0]
+    return probs / len(angles)
+
+
 def predict(pil_image: Image.Image):
     """
     Run the model on a PIL image.
-    Returns (predicted_letter, top3_letters, top3_confidences).
+    Returns (predicted_letter, top3_letters, top3_confidences, preprocessed_pil).
     """
     img_array = preprocess_image(pil_image)
-    probabilities = model.predict(img_array, verbose=0)[0]  # shape (26,)
+    probabilities = _tta_probabilities(img_array[0, :, :, 0])
 
     # Top-3 predictions
     top3_indices = np.argsort(probabilities)[::-1][:3]
     top3_letters = [LABELS[i] for i in top3_indices]
     top3_confs = [float(probabilities[i]) * 100 for i in top3_indices]
 
-    return top3_letters[0], top3_letters, top3_confs
+    # Convert preprocessed array back to a PIL image for the debug preview
+    preview = Image.fromarray((img_array[0, :, :, 0] * 255).astype("uint8"))
+    return top3_letters[0], top3_letters, top3_confs, preview
 
 
 # ── UI ─────────────────────────────────────────────────────────────────────────
@@ -93,13 +110,17 @@ with tab_draw:
                 st.warning("The canvas looks empty. Please draw a letter first.")
             else:
                 with st.spinner("Predicting …"):
-                    letter, top3_l, top3_c = predict(pil_img)
+                    letter, top3_l, top3_c, debug_img = predict(pil_img)
 
                 st.success(f"### Predicted letter: **{letter}**")
 
                 st.markdown("**Top 3 predictions:**")
                 for ltr, conf in zip(top3_l, top3_c):
                     st.progress(int(conf), text=f"{ltr}  —  {conf:.1f}%")
+
+                with st.expander("What the model sees (28×28)"):
+                    st.image(debug_img.resize((140, 140), Image.Resampling.NEAREST),
+                             caption="Preprocessed input", clamp=True)
         else:
             st.warning("Please draw a letter first.")
 
@@ -126,13 +147,17 @@ with tab_upload:
             st.warning("The image appears to be blank or has very little content.")
         else:
             with st.spinner("Predicting …"):
-                letter, top3_l, top3_c = predict(pil_img)
+                letter, top3_l, top3_c, debug_img = predict(pil_img)
 
             st.success(f"### Predicted letter: **{letter}**")
 
             st.markdown("**Top 3 predictions:**")
             for ltr, conf in zip(top3_l, top3_c):
                 st.progress(int(conf), text=f"{ltr}  —  {conf:.1f}%")
+
+            with st.expander("What the model sees (28×28)"):
+                st.image(debug_img.resize((140, 140), Image.Resampling.NEAREST),
+                         caption="Preprocessed input", clamp=True)
 
 # ── Footer ─────────────────────────────────────────────────────────────────────
 st.divider()

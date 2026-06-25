@@ -20,7 +20,7 @@ from sklearn.model_selection import train_test_split
 
 # ── Settings ──────────────────────────────────────────────────────────────────
 MODEL_PATH = "letter_model.keras"
-EPOCHS = 15
+EPOCHS = 30
 BATCH_SIZE = 128
 NUM_CLASSES = 26  # A-Z
 
@@ -73,27 +73,41 @@ print(f"  Test samples      : {len(x_test)}")
 
 # ── 3. Build CNN ───────────────────────────────────────────────────────────────
 def build_model():
-    model = models.Sequential([
-        # Block 1 — learns basic edges and strokes
-        layers.Conv2D(32, (3, 3), activation="relu", padding="same", input_shape=(28, 28, 1)),
-        layers.BatchNormalization(),
-        layers.MaxPooling2D((2, 2)),
-        layers.Dropout(0.25),
+    inputs = tf.keras.Input(shape=(28, 28, 1))
 
-        # Block 2 — learns higher-level letter shapes
-        layers.Conv2D(64, (3, 3), activation="relu", padding="same"),
-        layers.BatchNormalization(),
-        layers.MaxPooling2D((2, 2)),
-        layers.Dropout(0.25),
+    # Augmentation only active during training — teaches the model to handle
+    # slight rotations/shifts/scales that occur when drawing on a canvas.
+    x = layers.RandomRotation(0.1)(inputs)
+    x = layers.RandomTranslation(0.1, 0.1)(x)
+    x = layers.RandomZoom(0.1)(x)
 
-        # Classifier head
-        layers.Flatten(),
-        layers.Dense(256, activation="relu"),
-        layers.BatchNormalization(),
-        layers.Dropout(0.5),
-        layers.Dense(NUM_CLASSES, activation="softmax"),
-    ], name="letter_cnn")
-    return model
+    # Block 1
+    x = layers.Conv2D(32, (3, 3), activation="relu", padding="same")(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Conv2D(32, (3, 3), activation="relu", padding="same")(x)
+    x = layers.MaxPooling2D((2, 2))(x)
+    x = layers.Dropout(0.25)(x)
+
+    # Block 2
+    x = layers.Conv2D(64, (3, 3), activation="relu", padding="same")(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Conv2D(64, (3, 3), activation="relu", padding="same")(x)
+    x = layers.MaxPooling2D((2, 2))(x)
+    x = layers.Dropout(0.25)(x)
+
+    # Block 3
+    x = layers.Conv2D(128, (3, 3), activation="relu", padding="same")(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Dropout(0.25)(x)
+
+    # Classifier head
+    x = layers.Flatten()(x)
+    x = layers.Dense(512, activation="relu")(x)
+    x = layers.BatchNormalization()(x)
+    x = layers.Dropout(0.5)(x)
+    outputs = layers.Dense(NUM_CLASSES, activation="softmax")(x)
+
+    return tf.keras.Model(inputs, outputs, name="letter_cnn")
 
 model = build_model()
 model.summary()
