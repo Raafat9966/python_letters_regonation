@@ -97,6 +97,7 @@ def preprocess_image(pil_image: Image.Image) -> np.ndarray:
     img = normalize(img)
     img = ensure_white_on_black(img)
     img = add_model_dims(img)
+    print(f"Preprocessed dtype: {img}, min: {img.min()}, max: {img.max()}")
     return img
 
 
@@ -107,4 +108,4 @@ def is_blank(pil_image: Image.Image, threshold: float = 0.02) -> bool:
     """
     img = pil_to_numpy(pil_image)
     gray = to_grayscale(img).astype("float32") / 255.0
-    return gray.std() < threshold
+    return (gray.std() < threshold).item()

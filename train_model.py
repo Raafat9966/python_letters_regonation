@@ -21,7 +21,7 @@ from sklearn.model_selection import train_test_split
 # ── Settings ──────────────────────────────────────────────────────────────────
 MODEL_PATH = "letter_model.keras"
 EPOCHS = 15
-BATCH_SIZE = 128
+BATCH_SIZE = 64
 NUM_CLASSES = 26  # A-Z
 
 # ── 1. Load EMNIST Letters via tensorflow_datasets ────────────────────────────
