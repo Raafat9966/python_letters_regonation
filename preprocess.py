@@ -97,7 +97,7 @@ def preprocess_image(pil_image: Image.Image) -> np.ndarray:
     img = normalize(img)
     img = ensure_white_on_black(img)
     img = add_model_dims(img)
-    print(f"Preprocessed dtype: {img}, min: {img.min()}, max: {img.max()}")
+    # print(f"Preprocessed dtype: {img}, min: {img.min()}, max: {img.max()}")
     return img
 
 
